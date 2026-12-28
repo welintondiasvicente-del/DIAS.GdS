@@ -166,7 +166,7 @@ small{color:var(--mut)}hr{border:0;border-top:1px solid var(--line);margin:16px 
 <label>Desperdício que vou cortar<input id="corte" type="text" inputmode="decimal"></label>
 <label>Nível<select id="niv"><option value=".3">Leve (30% da sobra)</option><option value=".5">Desafio (50%)</option><option value=".7" selected>Intenso (70%)</option></select></label>
 <p class="msg" id="sobra" style="color:var(--gold)"></p>
-<label>Depósito mensal do 1º ano (mínimo 100)<input id="base" type="number" min="100" step="10" value="400"></label>
+<label>Depósito mensal do 1º ano (mínimo 100)<input id="base" type="number" min="100" step="10" placeholder="Informe o valor"></label>
 <button id="iniciar" style="margin-top:12px">Gerar temporada</button>
 <button class="extra" id="publicar">Publicar dados (dados.json)</button>
 <button class="extra" id="limpar">Limpar dados</button>
@@ -268,9 +268,15 @@ function ver(){
   $('mapa').innerHTML=S.meses.map((m,i)=>'<div class="casa'+(m.ok?' ok':'')+'"><img src="'+$('anel').firstElementChild.src+'" alt=""><br>'+(m.r?'Recuperar':'Mês '+(i+1))+(m.ok?'<br>'+brl(m.pago)+'<br>'+new Date(m.data).toLocaleDateString('pt-BR')+'<br>Giro '+Number(m.giro):'')+'</div>').join('');
   const s=sobra();
   $('sobra').textContent=num('sal')?'Sobra real: '+brl(s)+' · Sugerido: '+brl(Math.max(0,Math.floor(s*num('niv')/10)*10))+' · Teto: '+brl(teto())+(num('div')?'. Dívida cara (rotativo, cheque especial): quite primeiro.':''):'Perfil salvo só neste aparelho.';
+  if(!S.gerada){
+    $('res').textContent='Nenhum desafio ainda. Gere sua temporada em Ajustes.';$('girar').disabled=true;
+    $('etapa').textContent='Sem desafio anual';$('barra').value=0;$('pct').textContent='0%';
+    $('temp').textContent='Nenhum desafio anual';$('feito').textContent=brl(0);$('mapa').innerHTML='';
+    $('fita').innerHTML=quadro('Gire','?').repeat(3);
+  }
 }
 function moedas(){for(let i=0;i<24;i++){const m=document.createElement('span');m.className='moeda';m.textContent='$';m.style.left=Math.random()*95+'vw';m.style.animationDelay=Math.random()*.6+'s';document.body.appendChild(m);setTimeout(()=>m.remove(),2600)}}
-function mostrar(){$('base').value=S.base;visor();ver()}
+function mostrar(){$('base').value=S.gerada?S.base:'';visor();ver()}
 let armado=0;
 function rodar(){
   const livres=S.meses.map((m,i)=>i).filter(i=>!S.meses[i].ok),i=livres[Math.floor(Math.random()*livres.length)];
@@ -308,7 +314,7 @@ $('desfazer').onclick=()=>{
   salvar();visor();ver();
 };
 $('addb').onclick=()=>{const v=num('bonus');if(v>0){S.bonus+=v;$('bonus').value='';salvar();ver();moedas()}};
-$('prox').onclick=()=>{S.hist.push(guardado());S.rec=[...(S.rec||[]),{t:S.t,m:duracao()}];temporada(S.t+1,S.base,S);salvar();mostrar();moedas()};
+$('prox').onclick=()=>{S.hist.push(guardado());S.rec=[...(S.rec||[]),{t:S.t,m:duracao()}];temporada(S.t+1,S.base,S);S.gerada=true;salvar();mostrar();moedas()};
 function duplo(id,texto,acao){
   const b=$(id),orig=b.textContent;let t=0;
   b.onclick=()=>{
@@ -320,7 +326,7 @@ function duplo(id,texto,acao){
 duplo('iniciar','Toque de novo: substitui a temporada',()=>{
   const b=num('base');
   if(b<100||b%10||teto()<100){$('msg').textContent='Use 100 ou mais, em múltiplos de 10, com sobra suficiente.';return}
-  temporada(S.t,b,{...S,ultimo:S.ultimo,pagos:S.pagos});salvar();mostrar();$('msg').textContent='Temporada gerada: '+brl(S.M)+' por mês.';
+  temporada(S.t,b,{...S,ultimo:S.ultimo,pagos:S.pagos});S.gerada=true;salvar();mostrar();$('msg').textContent='Temporada gerada: '+brl(S.M)+' por mês.';
 });
 duplo('limpar','Toque de novo para apagar',()=>{temporada(0,num('base')>=100?num('base'):400);salvar();mostrar();$('msg').textContent='Progresso apagado.'});
 campos.forEach(c=>$(c).oninput=()=>{const sug=Math.floor(sobra()*num('niv')/10)*10;if(sug>=100)$('base').value=sug;gravar(PKEY,Object.fromEntries(campos.map(k=>[k,$(k).value])));ver()});
@@ -434,6 +440,7 @@ $('anel').onclick=animar;
 fecha=setTimeout(()=>$('splash').hidden=true,4200);setTimeout(moedas,2500);
 const p=ler(PKEY)||{};campos.forEach(c=>{if(p[c]!==undefined)$(c).value=p[c]});
 S=ler(KEY);if(!S||S.v!==2){temporada(0,400);salvar(0)}
+if(S.gerada===undefined)S.gerada=S.meses.some(m=>m.ok||m.giro)||S.hist.length>0;
 $('sonho').value=(ler('diasgds-sonho')||{}).nome||'';
 HOL.concat('hf').forEach(k=>{if(guard[k])$(k).value=guard[k]});
 mostrar();
